@@ -12,13 +12,14 @@ import httpx
 from dotenv import load_dotenv
 from langchain_core.messages import BaseMessage
 from langchain_core.messages.ai import AIMessage
-from langchain_core.output_parsers import StrOutputParser
+from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
 from langchain_core.prompt_values import StringPromptValue
 from langchain_core.prompts import ChatPromptTemplate
+import apps.api.services.aihawk.libs.prompts as prompts
 from Levenshtein import distance
 
-import ai_hawk.llm.prompts as prompts
-from config import JOB_SUITABILITY_SCORE
+from apps.api.core.config import settings
+
 from apps.api.services.aihawk.utils.constants import (
     AVAILABILITY,
     CERTIFICATIONS,
@@ -72,7 +73,6 @@ from apps.api.services.aihawk.utils.constants import (
 )
 from apps.api.services.aihawk.job import Job
 from apps.api.services.aihawk.logging import logger
-import config as cfg
 
 load_dotenv()
 
@@ -186,10 +186,11 @@ class AIAdapter:
         self.model = self._create_model(config, api_key)
 
     def _create_model(self, config: dict, api_key: str) -> AIModel:
-        llm_model_type = cfg.LLM_MODEL_TYPE
-        llm_model = cfg.LLM_MODEL
+        # LLM type is defaulted to openai for this SaaS
+        llm_model_type = OPENAI
+        llm_model = settings.llm_model
 
-        llm_api_url = cfg.LLM_API_URL
+        llm_api_url = ""
 
         logger.debug(f"Using {llm_model_type} with {llm_model}")
 
@@ -704,6 +705,8 @@ class GPTAnswerer:
             return True
 
         logger.info(f"Job suitability score: {score}")
+        
+        JOB_SUITABILITY_SCORE = 7
         if int(score) < JOB_SUITABILITY_SCORE:
             logger.debug(f"Job is not suitable: {reasoning}")
         return int(score) >= JOB_SUITABILITY_SCORE

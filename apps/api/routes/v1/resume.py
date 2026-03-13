@@ -65,6 +65,24 @@ async def parse_linkedin_profile(request: ParseLinkedInProfileRequest):
 @router.post("/generate-resume")
 def generate_resume(request: ResumeGenerationRequest):
     try:
+        from pathlib import Path as BasePath
+        from apps.api.services.aihawk.libs.resume_and_cover_builder.config import global_config
+        from apps.api.core.config import settings
+
+        # Set up module paths for the resume/cover letter engine
+        base_dir = BasePath(__file__).parent.parent.parent / "services" / "aihawk" / "libs" / "resume_and_cover_builder"
+        global_config.STRINGS_MODULE_RESUME_PATH = str(base_dir / "resume_prompt" / "strings_feder-cr.py")
+        global_config.STRINGS_MODULE_RESUME_JOB_DESCRIPTION_PATH = str(base_dir / "resume_job_description_prompt" / "strings_feder-cr.py")
+        global_config.STRINGS_MODULE_COVER_LETTER_JOB_DESCRIPTION_PATH = str(base_dir / "cover_letter_prompt" / "strings_feder-cr.py")
+        global_config.STRINGS_MODULE_NAME = "strings_feder_cr"
+        global_config.STYLES_DIRECTORY = str(base_dir / "resume_style")
+        global_config.API_KEY = request.openai_api_key or settings.openai_api_key
+
+        # Ensure the log directory exists and set LOG_OUTPUT_FILE_PATH
+        log_dir = base_dir / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        global_config.LOG_OUTPUT_FILE_PATH = log_dir
+
         # Load the base resume from JSON payload
         resume_object = Resume(**request.resume_data)
 
@@ -76,39 +94,20 @@ def generate_resume(request: ResumeGenerationRequest):
         resume_generator = ResumeGenerator()
         resume_generator.set_resume_object(resume_object)
 
-        # Driver (required for HTML_to_PDF internally via chrome_utils)
-        # Note: In a true robust SaaS setting we should avoid spinning up Chrome for PDF gen 
-        # and instead use wkhtmltopdf or equivalent, but we stick to the AIHawk engine for now.
-        driver = init_browser()
-
-        # Build facade
-        resume_facade = ResumeFacade(
-            api_key=request.openai_api_key,
-            style_manager=style_manager,
-            resume_generator=resume_generator,
-            resume_object=resume_object,
-            output_path=Path("/tmp")
-        )
-        resume_facade.set_driver(driver)
-
-        # Generate Tailored vs Base
+        # Generate HTML (no browser needed)
+        style_path = style_manager.get_style_path()
         if request.job_description:
-            # To avoid the AIHawk engine from accessing internet via url we mock the job description internally
-            # We need to modify standard behavior slightly. AIHawk expects link_to_job(url).
-            # But the facade generator create_resume_job_description_text directly accepts text
-            style_path = style_manager.get_style_path()
-            html_resume = resume_generator.create_resume_job_description_text(style_path, request.job_description)
-            # This skips the ResumeFacade 'link_to_job' which scrapes it
-            from apps.api.services.aihawk.utils.chrome_utils import HTML_to_PDF
-            result_base64 = HTML_to_PDF(html_resume, driver)
-            driver.quit()
+            html_content = resume_generator.create_resume_job_description_text(style_path, request.job_description)
         else:
-            result_base64 = resume_facade.create_resume_pdf()
+            html_content = resume_generator.create_resume(style_path)
 
-        pdf_data = base64.b64decode(result_base64)
-        
-        return Response(content=pdf_data, media_type="application/pdf")
+        # Convert HTML → PDF using WeasyPrint (no Chrome/Selenium required)
+        from weasyprint import HTML
+        pdf_bytes = HTML(string=html_content).write_pdf()
+
+        return Response(content=pdf_bytes, media_type="application/pdf")
 
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
+

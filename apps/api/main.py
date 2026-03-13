@@ -7,6 +7,8 @@ sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
 
 from apps.api.routes.v1.resume import router as resume_router
 from apps.api.routes.v1.automation import router as automation_router
+from apps.api.core.auth import get_current_user
+from fastapi import Depends
 
 app = FastAPI(
     title="Vaga Automática API Clone",
@@ -23,8 +25,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(resume_router, prefix="/v1")
-app.include_router(automation_router, prefix="/v1/automation")
+# Protect all v1 routes with Supabase Auth
+app.include_router(
+    resume_router, 
+    prefix="/v1",
+    dependencies=[Depends(get_current_user)]
+)
+app.include_router(
+    automation_router, 
+    prefix="/v1/automation",
+    dependencies=[Depends(get_current_user)]
+)
 
 @app.get("/health")
 def health_check():

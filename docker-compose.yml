@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    image: aihawk-api:latest
+    container_name: aihawk-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      # Monta data_folder para persistência (perfis de usuário, configs)
+      - ./data_folder:/app/data_folder
+      # Monta pasta de logs fora do container para inspeção
+      - ./log:/app/apps/api/services/aihawk/libs/resume_and_cover_builder/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+        reservations:
+          cpus: "0.25"
+          memory: 256M

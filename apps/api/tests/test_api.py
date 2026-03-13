@@ -27,8 +27,7 @@ payload = {
             }
         ]
     },
-    "style_name": "Clean Blue",
-    "openai_api_key": "sk-11KRr4uuTwpRGfeRTfj1T9BlbkFJjP8QTrswHU1yGruru2FR"
+    "style_name": "Clean Blue"
 }
 
 resp = requests.post("http://127.0.0.1:8000/v1/generate-resume", json=payload)

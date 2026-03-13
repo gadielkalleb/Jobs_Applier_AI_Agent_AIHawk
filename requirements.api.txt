@@ -1,0 +1,16 @@
+# API-specific dependencies
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+weasyprint>=62.0
+PyMuPDF>=1.24.0
+supabase>=2.4.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
+python-dotenv>=1.0.1
+loguru>=0.7.2
+
+# Selenium and Chrome automation (for job automation feature)
+selenium==4.9.1
+webdriver-manager==4.0.2
+undetected-chromedriver==3.5.5
